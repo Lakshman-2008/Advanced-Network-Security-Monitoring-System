@@ -1,0 +1,439 @@
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>NETGUARD | Network Security Monitor</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+
+<!-- SIDEBAR -->
+
+<div class="sidebar">
+
+    <h2>NET<span>GUARD</span></h2>
+
+    <p class="menu-title">MAIN MENU</p>
+
+    <a class="active" href="/">Dashboard</a>
+    <a href="#traffic">Network Traffic</a>
+    <a href="#connections">Connections</a>
+    <a href="#alerts">Security Alerts</a>
+
+    <div class="sidebar-bottom">
+        <p>NETWORK SECURITY</p>
+        <span>Monitoring System v1.0</span>
+    </div>
+
+</div>
+
+
+<!-- MAIN DASHBOARD -->
+
+<main class="main-content">
+
+    <!-- HEADER -->
+
+    <header>
+
+        <div>
+            <h1>Network Security Dashboard</h1>
+            <p>Advanced Network Monitoring & Threat Analysis</p>
+        </div>
+
+        <div class="status">
+            <span class="pulse"></span>
+            SYSTEM ONLINE
+        </div>
+
+    </header>
+
+
+    <!-- WELCOME SECTION -->
+
+    <section class="welcome">
+
+        <div>
+            <h2>Security Overview</h2>
+            <p>Monitor your network activity and security status.</p>
+        </div>
+
+        <div id="clock"></div>
+
+    </section>
+
+
+    <!-- DASHBOARD CARDS -->
+
+    <section class="cards">
+
+        <div class="card">
+            <p>Total Data Sent</p>
+            <h2 id="sent">0 MB</h2>
+            <span>Network Upload</span>
+        </div>
+
+        <div class="card">
+            <p>Total Data Received</p>
+            <h2 id="received">0 MB</h2>
+            <span>Network Download</span>
+        </div>
+
+        <div class="card">
+            <p>Active Connections</p>
+            <h2 id="connections">0</h2>
+            <span>Established Connections</span>
+        </div>
+
+        <div class="card">
+            <p>Security Alerts</p>
+            <h2 id="alerts">0</h2>
+            <span>Demo Events</span>
+        </div>
+
+    </section>
+
+
+    <!-- TRAFFIC AND NETWORK INFORMATION -->
+
+    <section class="content-grid" id="traffic">
+
+        <div class="panel">
+
+            <h3>Network Traffic Statistics</h3>
+            <p>Data transfer overview</p>
+
+            <canvas id="trafficChart"></canvas>
+
+        </div>
+
+
+        <div class="panel" id="connections">
+
+            <h3>Network Information</h3>
+
+            <div class="info-row">
+                <span>Packets Sent</span>
+                <strong id="packetsSent">0</strong>
+            </div>
+
+            <div class="info-row">
+                <span>Packets Received</span>
+                <strong id="packetsReceived">0</strong>
+            </div>
+
+            <div class="info-row">
+                <span>System Uptime</span>
+                <strong id="uptime">0 min</strong>
+            </div>
+
+            <div class="info-row">
+                <span>System Status</span>
+                <strong class="online">Protected</strong>
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- SECURITY EVENT MONITORING -->
+
+    <section class="panel alerts-panel" id="alerts">
+
+        <h3>Security Event Monitoring</h3>
+
+        <p>Security events displayed for monitoring demonstration</p>
+
+        <div class="table-wrap">
+
+            <table>
+
+                <thead>
+
+                    <tr>
+                        <th>Event Type</th>
+                        <th>Source IP</th>
+                        <th>Severity</th>
+                        <th>Status</th>
+                    </tr>
+
+                </thead>
+
+                <tbody id="eventTable">
+
+                    <tr>
+                        <td colspan="4">Loading events...</td>
+                    </tr>
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+
+    <!-- FOOTER -->
+
+    <footer>
+
+        Advanced Network Security Monitoring System
+
+        <span>Developed by Lakshman S.</span>
+
+    </footer>
+
+</main>
+
+
+<!-- JAVASCRIPT -->
+
+<script>
+
+let chart;
+
+
+// LIVE CLOCK
+
+function updateClock() {
+
+    document.getElementById("clock").textContent =
+        new Date().toLocaleString();
+
+}
+
+
+// DASHBOARD UPDATE
+
+async function updateDashboard() {
+
+    try {
+
+        const response = await fetch("/api/network");
+
+        if (!response.ok) {
+            throw new Error("Network API request failed");
+        }
+
+        const result = await response.json();
+
+        const net = result.network;
+
+        document.getElementById("sent").textContent =
+            net.bytes_sent + " MB";
+
+        document.getElementById("received").textContent =
+            net.bytes_recv + " MB";
+
+        document.getElementById("connections").textContent =
+            net.active_connections;
+
+        document.getElementById("packetsSent").textContent =
+            net.packets_sent.toLocaleString();
+
+        document.getElementById("packetsReceived").textContent =
+            net.packets_received.toLocaleString();
+
+        document.getElementById("alerts").textContent =
+            result.events.length;
+
+        renderEvents(result.events);
+
+        updateChart(net);
+
+    }
+
+    catch (error) {
+
+        console.error("Dashboard update failed:", error);
+
+    }
+
+
+    // SYSTEM STATISTICS
+
+    try {
+
+        const response = await fetch("/api/stats");
+
+        if (!response.ok) {
+            throw new Error("Stats API request failed");
+        }
+
+        const stats = await response.json();
+
+        document.getElementById("uptime").textContent =
+            stats.system_uptime + " min";
+
+    }
+
+    catch (error) {
+
+        console.error("Stats update failed:", error);
+
+    }
+
+}
+
+
+// SECURITY EVENTS
+
+function renderEvents(events) {
+
+    const table = document.getElementById("eventTable");
+
+    if (!events || events.length === 0) {
+
+        table.innerHTML =
+            '<tr><td colspan="4">No security events available</td></tr>';
+
+        return;
+
+    }
+
+    table.innerHTML = events.map(event => `
+
+        <tr>
+
+            <td>${event.type}</td>
+
+            <td>${event.source}</td>
+
+            <td>
+
+                <span class="severity ${String(event.severity).toLowerCase()}">
+
+                    ${event.severity}
+
+                </span>
+
+            </td>
+
+            <td>${event.status}</td>
+
+        </tr>
+
+    `).join("");
+
+}
+
+
+// NETWORK TRAFFIC CHART
+
+function updateChart(net) {
+
+    const values = [
+        net.bytes_sent,
+        net.bytes_recv
+    ];
+
+    if (!chart) {
+
+        chart = new Chart(
+
+            document.getElementById("trafficChart"),
+
+            {
+
+                type: "bar",
+
+                data: {
+
+                    labels: [
+                        "Data Sent",
+                        "Data Received"
+                    ],
+
+                    datasets: [{
+
+                        label: "Network Data (MB)",
+
+                        data: values,
+
+                        backgroundColor: [
+                            "#2563eb",
+                            "#06b6d4"
+                        ],
+
+                        borderColor: [
+                            "#1d4ed8",
+                            "#0891b2"
+                        ],
+
+                        borderWidth: 2,
+
+                        borderRadius: 8
+
+                    }]
+
+                },
+
+                options: {
+
+                    responsive: true,
+
+                    maintainAspectRatio: true,
+
+                    plugins: {
+
+                        legend: {
+                            display: true
+                        }
+
+                    },
+
+                    scales: {
+
+                        y: {
+                            beginAtZero: true
+                        }
+
+                    }
+
+                }
+
+            }
+
+        );
+
+    }
+
+    else {
+
+        chart.data.datasets[0].data = values;
+
+        chart.update();
+
+    }
+
+}
+
+
+// INITIALIZE DASHBOARD
+
+updateClock();
+
+updateDashboard();
+
+
+// AUTOMATIC REFRESH
+
+setInterval(updateClock, 1000);
+
+setInterval(updateDashboard, 5000);
+
+</script>
+
+</body>
+</html>
